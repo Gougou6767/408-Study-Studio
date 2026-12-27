@@ -176,7 +176,11 @@ function overview() {
  <section class="box labChoices"><div class="pair"><h2>算法演示</h2><small>${algos.flat().length} 种演示</small></div>
  ${demos.map((s, k) => `<button onclick="openLab(${k})" class="preview p${k}"><span>${moduleArt(k)}</span><b>${['二叉树遍历', '图的遍历', '排序算法', '查找算法'][k]}<small>${['先序、中序、后序、层序', '广度优先与深度优先', '冒泡、直接插入、简单选择', '折半查找与顺序查找'][k]}</small></b>${I('lab')}</button>`).join('')}
  </section></div>
- <footer>学习记录保存在当前浏览器，切换设备前请 <button onclick="backup()">导出存档</button>。</footer>`;
+ <footer>学习记录保存在当前浏览器，切换设备前请 <button onclick="backup()">导出存档</button>。<div class="entries">
+ <a href="https://gougou6767.github.io/408-Study-Studio/" target="_blank" rel="noopener noreferrer">在线体验</a>
+ <a href="https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/tags/v0.1.0/downloads/408-Study-Studio.zip">离线下载</a>
+ <a href="https://github.com/Gougou6767/408-Study-Studio#skill-安装" target="_blank" rel="noopener noreferrer">Skill 安装</a>
+ </div></footer>`;
 }
 
 function bookArt() {

@@ -1,7 +1,51 @@
-# 408 研习室
+# 408 研习室 · 408 Study Studio
 
-用三张卡开始一组复习，背完后乱序默写。遇到难点时，可以逐步推演算法，再做一道专项题检验理解。
+**[在线体验](https://gougou6767.github.io/408-Study-Studio/)　｜　[离线下载](https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/tags/v0.1.0/downloads/408-Study-Studio.zip)　｜　[Skill 安装](#skill-安装)**
 
-首版覆盖数据结构七章，收录 129 张考点卡、28 道原创练习与 11 种算法演示。
+一组背三张，遮住答案默写，再按记忆情况安排下次复习。首版聚焦考研 408 **数据结构**，包含 7 章、129 张考点卡、28 道原创练习和 11 种算法演示。无需注册。
 
-下载仓库并解压，直接打开 `index.html`。无需安装依赖，学习记录保存在当前浏览器。换设备或更换文件前，请从「进度与存档」导出 JSON。
+![研习室首页，左侧是章节进度，右侧可设定计划和打开算法演示](https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/tags/v0.1.0/downloads/overview.png)
+
+## 试一组二叉树练习
+
+1. 在「总览」点「树与二叉树」，读完三张卡后进入乱序默写。核对答案后选择「忘了」「模糊」「记得」或「秒答」。
+2. 在「算法演示」切换先序、中序和后序，逐步观察同一棵树的输出顺序。
+3. 回到「总览」，点该章右侧的「练习」。选择、计算和代码填空按标准答案核对，算法设计题提供参考实现与复杂度分析，供自行评分。
+4. 在「错题本」查看待订正项目。新卡目标可以按截止日期分配，到期复习另算。记忆曲线是模型估计，不能预测考试成绩。
+
+## 离线使用
+
+[下载离线包](https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/tags/v0.1.0/downloads/408-Study-Studio.zip)，解压后用浏览器打开 `408-Study-Studio.html`。整套练习只需要这一个文件。
+
+学习进度保存在当前浏览器。在线版、离线文件和不同设备可能使用不同存储空间。切换前打开「进度与存档」，先导出 JSON，再到目标页面导入。兼容旧版 DS408 的 JSON 和 BM2 恢复码。导入会替换现有进度。
+
+## Skill 安装
+
+**[下载 408 Study Builder](https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/tags/v0.1.0/downloads/408-study-builder.zip)** · [查看 Skill 源码](skills/408-study-builder/SKILL.md)
+
+这是可选的 Codex 技能。它面向 408 四科，能将你的笔记或错题整理为独立的离线专题页。生成网页需要 Python 3.9 或以上版本，只用标准库。直接使用主站无需安装 Skill。
+
+1. 解压安装包，把整个 `408-study-builder` 文件夹放到项目的 `.agents/skills/` 下。若希望在多个项目中使用，可放到个人目录 `~/.agents/skills/`。
+2. 确认目录中有 `SKILL.md` 和 `scripts/build.py`，重新打开 Codex 会话。
+3. 输入下面这段话试用。
+
+```text
+$408-study-builder 请给我做一组折半查找专题练习，包含 3 道边界判断、
+2 道比较次数计算和 1 道错题变式。写清下标起点与区间约定，
+生成可离线打开的 HTML，并给出每题的推演过程。
+```
+
+专题页单独保存练习记录，不会改动主站题库或存档。
+
+## 项目结构
+
+| 路径 | 内容 |
+| --- | --- |
+| [index.html](index.html) | 主页面，下载源码后可直接打开 |
+| [knowledge/](knowledge/) | 数据结构卡片、速查表和专项题 |
+| [src/](src/) | 复习调度、可视化、练习、存档与样式 |
+| [skills/](skills/) | 408 专题生成器 |
+
+浏览器端使用原生 HTML、CSS 和 JavaScript。复习流程设计参考 [Ran-owo 的 Exam Review Studio Builder](https://github.com/Ran-owo/exam-review-studio-builder)，本仓库的 408 专题 Skill 独立编写。
+
+[查看发布版本](https://github.com/Gougou6767/408-Study-Studio/releases)

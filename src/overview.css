@@ -697,3 +697,11 @@ nav {
     width: 32%;
   }
 }
+.entries {
+  display: flex;
+  justify-content: center;
+  gap: 22px;
+  font-size: 14px;
+  margin: 10px auto 0;
+}
+.entries a {text-underline-offset: 4px;}
