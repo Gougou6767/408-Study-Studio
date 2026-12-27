@@ -45,13 +45,12 @@ function commitPlan(clear = false) {
   save();
   render();
 }
+function batchStarted() {
+  return phase !== 'end' && batch.length > 0 &&
+    (done.length > 0 || answered.length > 0 || phase === 'quiz' || activeId !== -1);
+}
 function continueStudio() {
-  if (
-    phase !== 'end' &&
-    batch.length &&
-    (done.length || answered.length || phase === 'quiz' || activeId !== -1)
-  )
-    return gotoView(0);
+  if (batchStarted()) return gotoView(0);
   if (tally(due)) return study(-1);
   if (batch.length && phase !== 'end') return gotoView(0);
   if (reviewed().length < N) return study(-1);
@@ -132,11 +131,7 @@ function overview() {
       : '目标日已过，调整日期'
     : '设置目标日期';
   const progress = goal ? Math.min(1, done / goal) : 1;
-  const continueBatch =
-    batch.length &&
-    phase !== 'end' &&
-    (done.length || answered.length || phase === 'quiz' || activeId !== -1);
-  const action = continueBatch
+  const action = batchStarted()
     ? '继续本组'
     : expire
       ? '复习到期卡'
@@ -155,8 +150,8 @@ function overview() {
  </div>${bookArt()}</section>
  <section class="box plan"><div class="pair"><h2>今日计划</h2><button class="mutebtn" onclick="editPlan()">${I('calendar')}${label}</button></div>
  <div class="goalrow"><div class="dial" style="--pct:${percent(progress)}"><b>${percent(progress)}</b></div>
- <div><small>今日新学</small><div class="goalcount">${done} <span>/ ${goal} 张</span></div></div>
- <button class="newSet" onclick="${remaining ? "study(-1,'new')" : 'library(3)'}">${!remaining ? '已学完' : done >= goal ? '再学一组' : '学新卡'}</button>
+ <div><small>今日新学</small><div class="goalcount">${Math.min(done, goal)} <span>/ ${goal} 张${done > goal ? " · 加练 " + (done-goal) : ""}</span></div></div>
+ <button class="newSet" onclick="${remaining ? (mode === 'new' && batchStarted() ? "gotoView(0)" : "study(-1,'new')") : 'library()'}">${!remaining ? '已学完' : mode === 'new' && batchStarted() ? '继续本组' : done >= goal ? '再学一组' : '学新卡'}</button>
  </div>
  <div class="home-stats">
  <button onclick="library(5)"><b>${expire}</b><small>已到期</small></button>
@@ -174,11 +169,11 @@ function overview() {
    })
    .join('')}</section>
  <section class="box labChoices"><div class="pair"><h2>算法演示</h2><small>${algos.flat().length} 种演示</small></div>
- ${demos.map((s, k) => `<button onclick="openLab(${k})" class="preview p${k}"><span>${moduleArt(k)}</span><b>${['二叉树遍历', '图的遍历', '排序算法', '查找算法'][k]}<small>${['先序、中序、后序、层序', '广度优先与深度优先', '冒泡、直接插入、简单选择', '折半查找与顺序查找'][k]}</small></b>${I('lab')}</button>`).join('')}
+ ${demos.map((s, k) => `<button onclick="openLab(${k})" class="preview p${k}"><span>${moduleArt(k)}</span><b>${['二叉树遍历', '图的遍历', '排序算法', '查找算法'][k]}<small>${['四种遍历、显式栈', '广度优先与深度优先', '冒泡、直接插入、简单选择', '折半、顺序、KMP'][k]}</small></b>${I('lab')}</button>`).join('')}
  </section></div>
  <footer>学习记录保存在当前浏览器，切换设备前请 <button onclick="backup()">导出存档</button>。<div class="entries">
  <a href="https://gougou6767.github.io/408-Study-Studio/" target="_blank" rel="noopener noreferrer">在线体验</a>
- <a href="https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/tags/v0.1.0/downloads/408-Study-Studio.zip">离线下载</a>
+ <a href="https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/heads/main/downloads/408-Study-Studio.zip">离线下载</a>
  <a href="https://github.com/Gougou6767/408-Study-Studio#skill-安装" target="_blank" rel="noopener noreferrer">Skill 安装</a>
  </div></footer>`;
 }

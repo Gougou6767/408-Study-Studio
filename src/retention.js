@@ -4,18 +4,26 @@ function curve() {
   let seen = reviewed(),
     n = seen.length;
   if (!rec[focusId]) focusId = seen[0]?.id ?? -1;
-  let score = Math.round(
-      100 * (0.6 * avg(seen.map((c) => R(elapsed(rec[c.id]), rec[c.id].s))) + 0.4 * avg(mmAdapt.recent)),
-    ),
-    badge = ['初学', '起步', '巩固', '熟练', '冲刺'][Math.min(4, Math.floor(score / 20))];
+  const doneReviews = seen.reduce((n, c) => n + (rec[c.id].dueTests || 0), 0);
+  const hits = seen.reduce((n, c) => n + (rec[c.id].dueHits || 0), 0);
+  const first = seen.map(c => rec[c.id].first).filter(x => x === 0 || x === 1);
+  const answers = Object.values(results).filter(x => typeof x.firstOK === 'boolean');
+  const rate = list => list.length ? percent(avg(list.map(r => Number(r.firstOK)))) : '—';
+  const auto = answers.filter(x => !x.firstManual), manual = answers.filter(x => x.firstManual);
   return (
     heading('记忆曲线', '数据结构 · 模型估计') +
-    `<div class="box pad"><div class="metrics"><div><small>记忆效率 / 100</small><strong>${n ? score + ' · ' + badge : '—'}</strong></div><div><small>目标保持率</small><strong>${percent(mmGetEffectiveTargetR())}</strong></div><div><small>最近 ${mmAdapt.recent.length} 次记得率</small><strong>${n ? percent(avg(mmAdapt.recent)) : '—'}</strong></div></div>
- <div class="filters"><select aria-label="选择考点" style="max-width:100%;flex:1" onchange="focusId=+this.value;plot();save()">${n ? seen.map((c) => `<option value="${c.id}" ${focusId === c.id ? 'selected' : ''}>${num(c.id)} · ${esc(c.q)}</option>`).join('') : '<option>示例曲线 · 完成默写后显示个人数据</option>'}</select><select aria-label="时间范围" onchange="axis=+this.value;shift=100;plot();save()"><option value="7">7 天冲刺</option><option value="1" ${axis === 1 ? 'selected' : ''}>24 小时</option></select></div>
+    `<div class="box pad"><div class="metrics">
+ <div><small>已练卡片</small><strong>${n} / ${N}</strong></div>
+ <div><small>首次自评记得率</small><strong>${first.length ? percent(avg(first)) : '—'}</strong><small>${first.length} 张有记录</small></div>
+ <div><small>到期复测记得率</small><strong>${doneReviews ? percent(hits / doneReviews) : '—'}</strong><small>${doneReviews ? hits + ' / ' + doneReviews + ' 次' : '暂无到期复测'}</small></div></div>
+ <p class="small">专项首答 · 自动核对 ${rate(auto)}（${auto.length} 题）　自评正确 ${rate(manual)}（${manual.length} 题）</p>
+ <p class="small">首次评分与到期复测分开统计。提前重练不计入到期复测，旧存档缺少的记录不作推测。</p>
+ <hr><div class="pair" style="margin-bottom:12px"><h3>保持率预测</h3><span class="badge">目标 ${percent(mmGetEffectiveTargetR())}</span></div>
+ <div class="filters"><select aria-label="选择考点" style="max-width:100%;flex:1" onchange="focusId=+this.value;plot();saveRoute()">${n ? seen.map((c) => `<option value="${c.id}" ${focusId === c.id ? 'selected' : ''}>${num(c.id)} · ${esc(c.q)}</option>`).join('') : '<option>示例曲线 · 完成默写后显示个人数据</option>'}</select><select aria-label="时间范围" onchange="axis=+this.value;shift=100;plot();saveRoute()"><option value="7">7 天冲刺</option><option value="1" ${axis === 1 ? 'selected' : ''}>24 小时</option></select></div>
  <div class="small row wrap"><b style="color:var(--green)">━ ${n ? '个人估计' : '示例'}</b><span>┄ 艾宾浩斯参考</span><span style="color:var(--yellow)">━ 强化预览</span><span>┈ 目标保持率</span></div>
  <div class="scroll" id="plot"></div>
- <div class="row wrap small"><label><input type="checkbox" ${wave ? 'checked' : ''} onchange="wave=this.checked;plot();save()"> 显示强化曲线</label><label>模拟复习 <input type="range" onchange="save()" aria-label="模拟复习次数" min="0" max="3" value="${boost}" oninput="boost=+this.value;plot()"> <span id="boost"></span> 次</label></div>
- <div class="row" style="margin-top:14px"><b style="font-size:14px">遗忘快进</b><input aria-label="遗忘快进" style="flex:1" type="range" onchange="save()" min="0" max="100" value="${shift}" oninput="shift=+this.value;plot()"></div><p id="forecast" class="soft"></p>
+ <div class="row wrap small"><label><input type="checkbox" ${wave ? 'checked' : ''} onchange="wave=this.checked;plot();saveRoute()"> 显示强化曲线</label><label>模拟复习 <input type="range" onchange="saveRoute()" aria-label="模拟复习次数" min="0" max="3" value="${boost}" oninput="boost=+this.value;plot()"> <span id="boost"></span> 次</label></div>
+ <div class="row" style="margin-top:14px"><b style="font-size:14px">遗忘快进</b><input aria-label="遗忘快进" style="flex:1" type="range" onchange="saveRoute()" min="0" max="100" value="${shift}" oninput="shift=+this.value;plot()"></div><p id="forecast" class="soft"></p>
  <p class="small" style="margin-top:12px">模拟在所选时间段内等间隔复习本卡，每次假定稳定度乘 1.8，预览不会修改进度。横轴为对数刻度。参考线用简化的遗忘函数示意。圆点为已练卡片的预计复习时间，可点击切换。底部和顶部的红绿点为本卡历次复习的忘记与记得记录，按间隔定位。</p></div>
  <section class="box pad"><h3>未来 24 小时 · 预计跌破目标的卡片</h3><div class="bars">${Array.from(
    { length: 6 },
@@ -36,7 +44,7 @@ function curve() {
    })
    .join(
      '',
-   )}<p class="small">效率分取已练卡片平均预计保持率的 60% 与最近自评记得率的 40%。仅作复习参考，不能预测考试成绩。</p></section>`
+   )}<p class="small">各章数值是已练卡片的模型估计。仅作复习参考，不能预测考试成绩。</p></section>`
   );
 }
 function plot() {

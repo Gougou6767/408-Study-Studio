@@ -1,10 +1,10 @@
 'use strict';
 const demos = ['二叉树遍历', '图的遍历', '排序', '查找'],
   algos = [
-    ['先序', '中序', '后序', '层序'],
+    ['先序', '中序', '后序', '层序', '非递归中序'],
     ['广度优先 BFS', '深度优先 DFS'],
     ['冒泡排序', '直接插入', '简单选择'],
-    ['折半查找', '顺序查找'],
+    ['折半查找', '顺序查找', 'KMP 串匹配'],
   ];
 let kind = 0,
   algo = 0,
@@ -60,6 +60,10 @@ function makeFrames() {
   frames = [];
   pos = 0;
   stopPlay();
+  if (isKmp()) {
+    frames = kmpFrames();
+    return;
+  }
   let a = sourceA.slice(),
     visited = [],
     used = [],
@@ -84,10 +88,29 @@ function makeFrames() {
     };
     const first = kind ? root : 0;
     frame(
-      `从 ${letter(first)} 出发，${kind ? '相邻顶点按字母顺序访问。' : ['按根、左、右访问。', '按左、根、右访问。', '按左、右、根访问。', '按层从左到右访问。'][algo]}`,
+      `从 ${letter(first)} 出发，${kind ? '相邻顶点按字母顺序访问。' : ['按根、左、右访问。', '按左、根、右访问。', '按左、右、根访问。', '按层从左到右访问。', '用显式栈模拟左、根、右的顺序。'][algo]}`,
       [first],
     );
-    if ((kind === 1 && algo === 0) || (kind === 0 && algo === 3)) {
+    if (!kind && algo === 4) {
+      let u = first;
+      const trace = note => frame(note, u == null ? [] : [u], out,
+        '栈底 → 栈顶　' + (stack.map(letter).join('  ') || '空') + '　·　输出　' + (out.map(letter).join(' → ') || '空'));
+      while (u != null || stack.length) {
+        while (u != null) {
+          stack.push(u);
+          const left = adj(u)[0];
+          trace(letter(u) + ' 入栈。' + (left == null ? '左孩子为空，准备弹栈。' : '沿左边进入 ' + letter(left) + '。'));
+          if (left != null) links(u, left);
+          u = left;
+        }
+        u = stack.pop();
+        out.push(u);
+        const right = adj(u)[1];
+        trace('弹出并访问 ' + letter(u) + '。' + (right == null ? '没有右孩子。' : '转向右子树 ' + letter(right) + '。'));
+        if (right != null) links(u, right);
+        u = right;
+      }
+    } else if ((kind === 1 && algo === 0) || (kind === 0 && algo === 3)) {
       stack.push(first);
       visited.push(first);
       while (stack.length) {
@@ -218,12 +241,12 @@ function lab() {
     `<section class="box pad">
  <div class="seg">${demos.map((s, i) => `<button class="${i === kind ? 'on' : ''}" onclick="kind=${i};algo=0;makeFrames();render()">${s}</button>`).join('')}</div>
  <div class="pair wrap algSel"><select aria-label="算法" onchange="algo=+this.value;makeFrames();render()">${algos[kind].map((s, i) => `<option value="${i}" ${i === algo ? 'selected' : ''}>${s}</option>`).join('')}</select>
- <small>${['时间 O(n) · 7 个结点', '邻接表 O(V+E) · 点击顶点换起点', '最坏 O(n²) · 辅助空间 O(1)', algo ? '最坏 O(n)' : '有序数组 · O(log n)'][kind]}</small></div>
- ${kind >= 2 ? `<form class="row wrap dataRow" onsubmit="setArray();return false"><input id="values" aria-label="数组" value="${sourceA.join(', ')}">${kind === 3 ? `<label>找 <input type="number" aria-label="目标值" id="target" value="${targetA}" min="0" max="99" required></label>` : ''}<button class="btn">应用</button></form>` : ''}
+ <small>${['时间 O(n) · 7 个结点', '邻接表 O(V+E) · 点击顶点换起点', '最坏 O(n²) · 辅助空间 O(1)', isKmp() ? 'O(n + m) · 下标从 1 起' : algo ? '最坏 O(n)' : '有序数组 · O(log n)'][kind]}</small></div>
+ ${isKmp() ? kmpOptions() : kind >= 2 ? `<form class="row wrap dataRow" onsubmit="setArray();return false"><input id="values" aria-label="数组" value="${sourceA.join(', ')}">${kind === 3 ? `<label>找 <input type="number" aria-label="目标值" id="target" value="${targetA}" min="0" max="99" required></label>` : ''}<button class="btn">应用</button></form>` : ''}
  <div class="board" id="board"></div>
  <div class="pair barStep"><input type="range" id="seek" aria-label="演示步骤" min="0" max="${frames.length - 1}" value="${pos}" oninput="jump(+this.value)"><small id="stepNo"></small></div>
  <div class="row wrap transport"><button class="btn" onclick="jump(0)">重置</button><button class="btn" id="prev" onclick="jump(pos-1)">上一步</button><button class="primary" id="play" onclick="togglePlay()">播放</button><button class="btn" id="next" onclick="jump(pos+1)">下一步</button><select aria-label="播放速度" onchange="speed=+this.value;if(playTimer){stopPlay();togglePlay()}">${[2100, 1050, 525].map((v, i) => `<option value="${v}" ${speed === v ? 'selected' : ''}>${[0.5, 1, 2][i]}×</option>`).join('')}</select></div>
- <div class="hint">${I('bulb')}<div><b>考场提醒</b>${['先序看根在最前，中序看根在左右子树之间，后序看根在最后。层序用队列。', 'BFS 首次发现时就标记，避免重复入队。DFS 遇到已访问的邻点直接跳过。', '冒泡和直接插入在相等时不交换，可以保持稳定。简单选择的远距离交换可能改变相等元素的次序。', '这里先将数组升序排列。折半查找时，已比较且不相等的中点必须从区间中移除。'][kind]}</div></div></section>`
+ <div class="hint">${I('bulb')}<div><b>考场提醒</b>${isKmp() ? '先看 next 数组，再观察失配时 j 的变化。失配时只有退到哨兵 0 后，i 才前进。' + kmpLinks(false) : ['先序看根在最前，中序看根在左右子树之间，后序看根在最后。层序用队列。', 'BFS 首次发现时就标记，避免重复入队。DFS 遇到已访问的邻点直接跳过。', '冒泡和直接插入在相等时不交换，可以保持稳定。简单选择的远距离交换可能改变相等元素的次序。', '这里先将数组升序排列。折半查找时，已比较且不相等的中点必须从区间中移除。'][kind]}</div></div></section>`
   );
 }
 function setArray() {
@@ -244,7 +267,9 @@ function drawLab() {
     mint = '#75e7c6',
     gold = '#ffcc7a';
   let svg = '';
-  if (kind < 2) {
+  if (isKmp()) {
+    $('board').innerHTML = drawKmp(f);
+  } else if (kind < 2) {
     const pt = coord[kind];
     svg = (g ? graph : edges)
       .map(
@@ -275,7 +300,7 @@ function drawLab() {
       })
       .join('');
   }
-  $('board').innerHTML =
+  if (!isKmp()) $('board').innerHTML =
     `<svg viewBox="0 0 620 243" font-size="23" font-weight="600" text-anchor="middle">${svg}</svg><div class="trace">${f.info || algos[kind][algo]}</div><div class="explainStep" aria-live="polite">${f.note}</div>`;
   $('seek').value = pos;
   $('stepNo').textContent = pos + 1 + ' / ' + frames.length;
@@ -303,7 +328,7 @@ function togglePlay() {
     if (pos === frames.length - 1) pos = 0;
     playTimer = setInterval(() => {
       pos++;
-      if (pos >= frames.length - 1) stopPlay();
+      if (pos >= frames.length - 1 || frames[pos].retry != null) stopPlay();
       drawLab();
     }, speed);
   }
@@ -314,7 +339,9 @@ function linkLab(i) {
   let k = {
     55: [0, 0],
     56: [0, 1],
-    57: [0, 1],
+    57: [0, 4],
+    105: [3, 2],
+    106: [3, 2],
     75: [1, 0],
     76: [1, 0],
     86: [3, 0],
@@ -327,4 +354,90 @@ function linkLab(i) {
   return k
     ? `<button class="traceLink" onclick="kind=${k[0]};algo=${k[1]};makeFrames();gotoView(4)">${I('lab')}查看${algos[k[0]][k[1]]}演示 </button>`
     : '';
+}
+
+const isKmp = () => kind === 3 && algo === 2;
+const examples = [
+  ['abababaca', 'ababaca', '失配后复用前缀'],
+  ['ababdababc', 'ababc', '连续回退'],
+];
+let kmpExample = 0;
+function kmpOptions() {
+  return `<div class="pair wrap kmp-options">
+    <select aria-label="匹配示例" onchange="kmpExample=+this.value;makeFrames();render()">
+      ${examples.map(([text, pattern, label], i) =>
+        `<option value="${i}" ${i===kmpExample?'selected':''}>${label} · ${pattern}</option>`).join('')}
+    </select>
+    <button class="btn" onclick="jump(${examples[kmpExample][1].length})">跳到串匹配</button>
+  </div>`;
+}
+function kmpLinks(fromQuestion) {
+  return fromQuestion
+    ? `<button class="traceLink" onclick="kind=3;algo=2;kmpExample=${exId===30?1:0};makeFrames();gotoView(4)">${I('lab')}查看对应演示</button>`
+    : `<button class="traceLink" onclick="take(kmpPractice.find(id=>!results[id]?.ok)??28,5,kmpPractice)">${I('edit')}KMP 专练 · 3 题</button>`;
+}
+function kmpFrames() {
+  const [text, pattern] = examples[kmpExample];
+  const steps = [], next = [0, 0];
+  function push(note, i, j, retry = null) {
+    steps.push({ note, i, j, retry, next: next.slice(1) });
+  }
+  push('第 1 位失配时没有可以复用的前缀，约定 next[1] = 0。', 0, 1);
+  for (let j = 2; j <= pattern.length; j++) {
+    let k = next[j - 1];
+    while (k > 0 && pattern[k - 1] !== pattern[j - 2]) k = next[k];
+    next[j] = k + 1;
+    const prefix = pattern.slice(0, j - 1);
+    const reason = k ? '最长相等真前后缀是 ' + prefix.slice(0, k) : '没有非空的相等真前后缀';
+    push('只看 ' + prefix + '，' + reason + '。next[' + j + '] = ' + k + ' + 1 = ' + (k + 1) + '。', 0, j);
+  }
+  let i = 1, j = 1;
+  while (i <= text.length && j <= pattern.length) {
+    if (j === 0) {
+      push('退到了哨兵 0。主串指针前移一位，再从模式首位开始。', i, j);
+      i++;
+      j++;
+    } else if (text[i - 1] === pattern[j - 1]) {
+      push('两个字符都是 ' + pattern[j - 1] + '。匹配成功，i 和 j 各前进一位。', i, j);
+      i++;
+      j++;
+    } else {
+      push('字符 ' + text[i - 1] + ' 与 ' + pattern[j - 1] + ' 不同。保持 i 不变，下一步 j 应退到哪里？', i, j, next[j]);
+      j = next[j];
+    }
+  }
+  push(j > pattern.length ? '匹配完成。起始位置为 ' + (i - pattern.length) + '（从 1 起）。' : '主串扫描结束，未找到完整匹配。', i, j);
+  return steps;
+}
+function guessKmp(value) {
+  jump(pos);
+  const f = frames[pos];
+  $('kmpMessage').textContent = value === f.retry
+    ? '正确！主串指针不动，j 回到 ' + value + '。'
+    : '再看 next[' + f.j + ']，这里应回到 ' + f.retry + '，不是 ' + value + '。';
+}
+function drawKmp(f) {
+  const [text, pattern] = examples[kmpExample];
+  const { i, j, retry } = f;
+  const offset = i ? i - j : 0;
+  const row = (label, str, start, active, filled = 0) => {
+    const cells = Array.from({length:text.length}, (_,k) => {
+      const idx = k - start;
+      return `<span class="${idx === active-1 && active ? 'hot' : idx >= 0 && idx < filled ? 'kept' : ''}">${idx < 0 ? '' : str[idx] ?? ''}</span>`;
+    });
+    return '<div><b>'+label+'</b>'+cells.join('')+'</div>';
+  };
+  const matched = Math.max(0,j-1);
+  const buttons = retry === null ? '' : '<div id="kmpMessage">' +
+    [...new Set([0, 1, j-1, retry])].sort((a,b)=>a-b).map(x =>
+      '<button onclick="guessKmp('+x+')">j = '+x+'</button>').join('')+'</div>';
+  return `<div class="kmp" style="--cols:${text.length}">
+    <section>${row('位置',Array.from(text,(_,n)=>n+1),0,i)}
+      ${row('主串',text,0,i)}
+      ${row('模式',pattern,offset,j,matched)}</section>
+    <section>${row('下标',Array.from(pattern,(_,n)=>n+1),0,j)}
+      ${row('字符',pattern,0,j,i ? 0 : matched)}
+      ${row('next',retry === null ? f.next : f.next.map((v,k) => k === j-1 ? '?' : v),0,j)}</section>
+    <div class="trace">${i ? '串匹配　i = '+i+'　j = '+j : '构造 next　j = '+j}</div>
+    <div class="explainStep" aria-live="polite">${f.note}${buttons}</div></div>`;
 }

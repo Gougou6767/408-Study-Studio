@@ -705,3 +705,49 @@ nav {
   margin: 10px auto 0;
 }
 .entries a {text-underline-offset: 4px;}
+
+/* Eight destinations remain visible at narrow widths. */
+@media (max-width: 460px) {
+  header nav {
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 2px;
+    margin: 4px 0 7px;
+    overflow: visible;
+  }
+  header nav button {
+    height: 41px;
+    flex-direction: row;
+    gap: 4px;
+    min-width: 0;
+    padding: 0;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  header nav button.active { background: var(--tint); }
+  header nav button.active::after { display: none; }
+  header nav .ico { width: 15px; height: 15px; }
+}
+@media (max-width: 354px) {
+  header nav .ico { display: none; }
+}
+.kmp-options { margin-bottom: 12px; }
+.kmp { color: #effffb; padding-top: 12px; }
+.kmp section { margin: 0 auto 14px; max-width: 580px; }
+.kmp section div {
+  display: grid;
+  grid-template-columns: inherit;
+  text-align: center;
+  gap: 3px;
+  font: 600 clamp(13px, 2vw, 18px)/1.8 Consolas, monospace;
+}
+.kmp section div:first-child { color: #a1bcbc; font-size: 13px; }
+.kmp section { display:grid; grid-template-columns:40px repeat(var(--cols),minmax(0,1fr)); }
+.kmp section div { grid-column:1 / -1; }
+.kmp section b { font: 500 12px/1.5 "Microsoft YaHei",sans-serif; align-self: center; }
+.kmp section span:not(:empty) { background:#ffffff0c; border-radius: 4px; margin-bottom: 3px; }
+.kmp section span.kept:not(:empty) { color: #75e7c6; background:#1c4548; }
+.kmp section span.hot:not(:empty) { color:#102630; background:#ffcc7a; }
+#kmpMessage { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:8px; }
+#kmpMessage button { color:#102630; background:#ffcc7a; border-radius:6px; padding:6px 11px; }

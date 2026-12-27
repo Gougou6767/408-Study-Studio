@@ -32,9 +32,10 @@ const $ = (id) => document.getElementById(id),
 function I(k) {
   return `<svg aria-hidden="true" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${icons[k]}"/></svg>`;
 }
-const cards = deck
-    .flatMap((sec, ch) => sec.map(([q, a, h], j) => ({ ch, j, q, a, h })))
-    .map((c, id) => ({ ...c, id })),
+const cards = deck.flatMap((sec, ch) => sec.map(([id, q, a, h]) => ({ id, ch, q, a, h }))),
+  cardById = Object.fromEntries(cards.map(c => [c.id, c])),
+  questionById = Object.fromEntries(questions.map(t => [t.id, t])),
+  validQuestion = id => Number.isInteger(id) && !!questionById[id],
   N = cards.length,
   day = 86400000,
   KEY = 'ds408-v1',
@@ -42,7 +43,7 @@ const cards = deck
   num = (id) => String(id + 1).padStart(3, '0'),
   clamp = (x, a, b) => Math.max(a, Math.min(b, x)),
   safe = (x, a, b, d = a) => (typeof x === 'number' && Number.isFinite(x) ? clamp(x, a, b) : d),
-  valid = (id) => Number.isInteger(id) && id >= 0 && id < N,
+  valid = (id) => Number.isInteger(id) && !!cardById[id],
   uniq = (a) => (Array.isArray(a) ? [...new Set(a.filter(valid))] : []);
 function mmEscHtml(v) {
   return String(v).replace(
@@ -63,7 +64,6 @@ let practiced = [],
   view = 7,
   dark = matchMedia('(prefers-color-scheme: dark)').matches,
   db,
-  rev = 0,
   localOK = true,
   stamp = 0,
   ready = false,
@@ -93,7 +93,7 @@ function gotoView(v) {
   view = v;
   drawer(false);
   render();
-  save();
+  saveRoute();
   window.scrollTo(0, 0);
 }
 function toggleTheme() {
@@ -197,6 +197,9 @@ function render() {
     )
     .join('');
   $('main').innerHTML = [learn, bank, sheets, curve, lab, exercises, mistakes, overview][view]();
+  const nav = $('nav'), active = nav.querySelector('.active');
+  if (active && nav.scrollWidth > nav.clientWidth)
+    nav.scrollLeft = active.offsetLeft - nav.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
   if (view === 1) renderEntries();
   if (view === 3) plot();
   if (view === 4) drawLab();

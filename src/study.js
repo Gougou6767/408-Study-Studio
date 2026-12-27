@@ -21,6 +21,10 @@ function pool() {
     .map((c) => c.id);
 }
 const grades = ['忘了', '模糊', '记得', '秒答'];
+function saveStudy() {
+  gotoView(0);
+  save();
+}
 function learned() {
   if (phase !== 'read' || !valid(current())) return;
   done.push(current());
@@ -33,7 +37,7 @@ function learned() {
     }
     if (batch.length > 1 && batch.every((i, j) => done[j] === i)) batch.push(batch.shift());
   }
-  gotoView(0);
+  saveStudy();
 }
 function showAnswer() {
   if (phase !== 'quiz' || reveal) return;
@@ -45,6 +49,7 @@ function showAnswer() {
 }
 function earlyReview() {
   activeId = -1;
+  skipped = [];
   scope = null;
   chapter = -1;
   mode = 'all';
@@ -57,10 +62,11 @@ function earlyReview() {
   answered = [];
   phase = 'quiz';
   reveal = false;
-  gotoView(0);
+  saveStudy();
 }
 const esc = mmEscHtml;
 let scope = null,
+  skipped = [],
   drafts = {},
   results = {},
   exDraft = {},
@@ -130,14 +136,20 @@ function grade(g) {
   }
   mmAdapt.recent = [...mmAdapt.recent, actual].slice(-12);
   if (!r) trackFirst(id);
-  rec[id] = { last: now, due: now + ms, s, d, g, reps: (r?.reps || 0) + 1 };
+  const dueTest = r && r.due <= now ? 1 : 0;
+  rec[id] = {
+    last: now, due: now + ms, s, d, g, reps: (r?.reps || 0) + 1,
+    first: r ? r.first : actual,
+    dueTests: (r?.dueTests || 0) + dueTest,
+    dueHits: (r?.dueHits || 0) + dueTest * actual,
+  };
   if (!actual) wrong[id] = { n: (wrong[id]?.n || 0) + 1, at: now, answer: drafts[id] || '' };
   delete drafts[id];
   answered.push(id);
   if (answered.length === batch.length) phase = 'end';
   activeId = -1;
   reveal = false;
-  gotoView(0);
+  saveStudy();
 }
 function pending() {
   let ids = (scope ?? pool()).filter((i) => !practiced.includes(i));
@@ -154,9 +166,20 @@ function pending() {
 function start(prefer = -1, skip = false) {
   activeId = -1;
   let choices = pending();
-  if (skip && choices.some((i) => !batch.includes(i))) choices = choices.filter((i) => !batch.includes(i));
+  if (!skip) skipped = [];
+  else {
+    skipped = uniq([...skipped, ...batch]);
+    let unseen = choices.filter(i => !rec[i] && !skipped.includes(i));
+    if (!unseen.length) {
+      skipped = [...batch];
+      unseen = choices.filter(i => !rec[i] && !skipped.includes(i));
+    }
+    if (unseen.length) choices = unseen;
+  }
   if (choices.includes(prefer)) choices = [prefer, ...choices.filter((i) => i !== prefer)];
-  batch = choices.filter((i) => !!rec[i] === !!rec[choices[0]]).slice(0, 3);
+  const { done: today, goal } = planStats();
+  const size = mode === 'new' && today < goal ? Math.min(3, goal - today) : 3;
+  batch = choices.filter((i) => !!rec[i] === !!rec[choices[0]]).slice(0, size);
   phase = batch.length && rec[batch[0]] ? 'quiz' : 'read';
   done = [];
   answered = [];
@@ -169,7 +192,7 @@ function study(ch, m = 'all', prefer = -1, ids = null) {
   scope = ids === null ? null : uniq(ids);
   practiced = [];
   start(prefer);
-  gotoView(0);
+  saveStudy();
 }
 function limited() {
   return scope !== null || ['mark', 'weak'].includes(mode);
@@ -177,17 +200,18 @@ function limited() {
 function nextBatch(skip = false) {
   if (phase === 'end' && limited()) practiced = uniq([...practiced, ...batch]);
   start(-1, skip);
-  gotoView(0);
+  saveStudy();
 }
 function retry() {
   if (limited()) practiced = uniq([...practiced, ...batch.filter((i) => !weak(i))]);
+  skipped = [];
   batch = batch.filter(weak);
   done = [];
   answered = [];
   phase = 'quiz';
   activeId = -1;
   reveal = false;
-  gotoView(0);
+  saveStudy();
 }
 let activeId = -1;
 function current() {
@@ -212,11 +236,11 @@ function step(id) {
 
 function learn() {
   const id = current(),
-    c = cards[id],
+    c = cardById[id],
     read = phase === 'read',
     count = (read ? done : answered).length;
   const title =
-    mode === 'weak'
+    mode === 'new' ? '今日新学' : mode === 'weak'
       ? '薄弱考点'
       : scope !== null
         ? '筛选练习'
@@ -235,15 +259,16 @@ function learn() {
   if (!batch.length || phase === 'end') {
     const again = batch.filter(weak),
       more = pending().filter((i) => !batch.includes(i)),
+      quotaDone = mode === 'new' && planStats().done >= planStats().goal,
       hasNext = tally(due) || reviewed().length < N;
     return (
       top +
       `<section class="box empty"><div class="finish">${I('check')}</div>
    <h2>${batch.length ? (scope && !more.length ? '本次筛选练习完成' : '本组默写完成') : '当前范围暂无待学卡片'}</h2>
    <p>${batch.length ? '本组记得或秒答 ' + (batch.length - again.length) + ' / ' + batch.length + ' 张。' : ''}全库还有 ${tally(due)} 张到期，${N - reviewed().length} 张未背。</p>
-   ${batch.map((i) => `<div class="pair summaryRow"><b>${esc(cards[i].q)}</b><small>${grades[rec[i].g - 1]} · ${whenText(i)}</small></div>`).join('')}
+   ${batch.map((i) => `<div class="pair summaryRow"><b>${esc(cardById[i].q)}</b><small>${grades[rec[i].g - 1]} · ${whenText(i)}</small></div>`).join('')}
    <div class="row wrap centered">${again.length ? '<button class="btn" onclick="retry()">重练本组薄弱卡</button>' : ''}
-   ${more.length ? `<button class="primary" onclick="nextBatch()">继续下一组 </button>` : scope ? (mode === 'weak' ? '' : '<button class="primary" onclick="gotoView(1)">返回考点库</button>') : hasNext ? '<button class="primary" onclick="study(-1)">继续全库学习</button>' : '<button class="primary" onclick="earlyReview()">提前复习</button>'}
+   ${more.length ? `<button class="primary" onclick="nextBatch()">${quotaDone ? '已达标，再学一组' : '继续下一组'}</button>` : scope ? (mode === 'weak' ? '' : '<button class="primary" onclick="gotoView(1)">返回考点库</button>') : hasNext ? '<button class="primary" onclick="study(-1)">继续全库学习</button>' : '<button class="primary" onclick="earlyReview()">提前复习</button>'}
    <button class="btn" onclick="gotoView(6)">查看错题本</button></div></section>`
     );
   }
@@ -267,7 +292,7 @@ function learn() {
  <div class="tiles">${batch
    .map((i, j) => {
      let used = (read ? done : answered).includes(i);
-     return `<button class="box tile ${i === id ? 'active' : ''}" onclick="step(${i})" ${used ? 'disabled' : ''}><small>${pad(j + 1)} <b>${used ? '已完成' : i === id ? '进行中' : drafts[i] ? '有草稿' : read ? '待学习' : '待默写'}</b></small><span>${esc(cards[i].q)}</span></button>`;
+     return `<button class="box tile ${i === id ? 'active' : ''}" onclick="step(${i})" ${used ? 'disabled' : ''}><small>${pad(j + 1)} <b>${used ? '已完成' : i === id ? '进行中' : drafts[i] ? '有草稿' : read ? '待学习' : '待默写'}</b></small><span>${esc(cardById[i].q)}</span></button>`;
    })
    .join('')}</div></div>`
   );
@@ -276,7 +301,7 @@ function writeDraft(i, v) {
   if (v) drafts[i] = v;
   else delete drafts[i];
   save();
-  $('draftState').textContent = localOK ? '草稿已保存' : '请用进度与存档备份';
+  $('draftState').textContent = localOK ? '正在保存草稿…' : '请用进度与存档备份';
 }
 
 function art() {
