@@ -1922,6 +1922,10 @@ pre {
 }
 
 .traceLink {
+  white-space: normal;
+  text-align: left;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   display: flex;
   margin: 8px 0 0;
   color: var(--green);

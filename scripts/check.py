@@ -1,12 +1,14 @@
 """Offline and browser regression checks. Set CHROME_BIN to use installed Chrome."""
 import os
+import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from zipfile import ZipFile
 
 from playwright.sync_api import sync_playwright
 
-from package import ROOT, ZIP, HTML, build
+from package import ROOT, ZIP, HTML, SKILL, SKILL_FILES, SKILL_ZIP, LABS, build
 
 
 def settled(page):
@@ -186,12 +188,94 @@ def entire_course(page):
     print("PASS: all 43 batches, 45 reference solutions and reload")
 
 
+def lab_checks(browser, offline):
+    context = browser.new_context(offline=True)
+    page = start(context, offline.as_uri())
+    tasks = [
+        ('#detail', '0x0040', '#local', '#stats', '75.0%'),
+        ('#analysis', '9 → 10', '#recent', '#frames', '淘汰页 0'),
+        ('#stats', '192.0.2.191', '#pair', '#detail', '点对点'),
+    ]
+    assert page.locator('.more-labs a').count() == len(tasks)
+    for index, (first, expected, button, second, result) in enumerate(tasks):
+        page.locator('.more-labs a').nth(index).click()
+        assert expected in page.inner_text(first)
+        page.click(button)
+        assert result in page.inner_text(second)
+        for width in (320, 390, 768, 1280):
+            page.set_viewport_size({'width': width, 'height': 850})
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), (index, width)
+        page.fill('#input', 'bad input')
+        page.click('form .primary')
+        assert page.inner_text('[role=alert]')
+        page.click('#review')
+        page.wait_for_selector('#training')
+        keys = [(1, 3, 2), (2, 0, 1), (1, 3, 0)][index]
+        for n, key in enumerate(keys):
+            page.locator('#answers button').nth(key).click()
+            assert '答对了' in page.inner_text('#explanation')
+            page.click('#replay')
+            page.wait_for_selector('#simulation')
+            assert not page.inner_text('[role=alert]')
+            page.click('#review')
+            page.wait_for_selector('#training')
+            if n < len(keys) - 1:
+                page.click('#forwardQuestion')
+        assert '答对 3 题' in page.inner_text('#score')
+        page.click('#again')
+        page.locator('#answers button').first.click()
+        assert '再看这一步' in page.inner_text('#explanation')
+        page.goto(offline.as_uri())
+        settled(page)
+    context.close()
+    print('PASS: all three offline labs, input validation and 4 screen sizes')
+
+
+def skill_example(browser, folder):
+    with ZipFile(SKILL_ZIP) as archive:
+        wanted = {f'{SKILL.name}/{name}' for name in (*SKILL_FILES, 'LICENSE')}
+        assert set(archive.namelist()) == wanted
+        archive.extractall(folder)
+    skill = folder / SKILL.name
+    for name in SKILL_FILES:
+        assert (skill / name).read_bytes() == (SKILL / name).read_bytes()
+    output = folder / 'example.html'
+    command = [sys.executable, skill / 'scripts/build.py', skill / 'examples/search.json', output]
+    subprocess.run(command, check=True)
+    original = output.read_bytes()
+    assert subprocess.run(command, capture_output=True).returncode != 0
+    assert output.read_bytes() == original
+    context = browser.new_context(offline=True)
+    page = context.new_page()
+    page.on('pageerror', lambda error: errors.append(str(error)))
+    page.goto(output.as_uri())
+    page.locator('input').first.check()
+    page.click('#check')
+    assert '待订正 1' in page.inner_text('#stats')
+    page.click('#scope')
+    page.click('#retry')
+    page.locator('input').nth(1).check()
+    page.click('#check')
+    page.reload()
+    assert '已掌握 1 / 2' in page.inner_text('#stats')
+    page.click('#next')
+    page.fill('textarea', '4、6')
+    page.click('#check')
+    page.click('#ok')
+    assert '已掌握 2 / 2' in page.inner_text('#stats')
+    context.close()
+    print('PASS: packaged Skill, overwrite protection, retry, reload and self-grading')
+
+
 errors = []
 with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
     offline = Path(folder) / HTML
     with ZipFile(ZIP) as archive:
-        assert archive.namelist() == [HTML]
-        offline.write_bytes(archive.read(HTML))
+        assert archive.namelist() == [HTML, 'LICENSE', *LABS.values()]
+        assert archive.read('LICENSE') == (ROOT / 'LICENSE').read_bytes()
+        for name in LABS.values():
+            assert archive.read(name) == (ROOT / name).read_bytes()
+        archive.extractall(folder)
     assert offline.read_text(encoding='utf-8') == build(), 'Rebuild the offline package'
     source = (ROOT/'index.html').as_uri()
     browser = playwright.chromium.launch(executable_path=os.environ.get("CHROME_BIN"))
@@ -200,6 +284,8 @@ with tempfile.TemporaryDirectory() as folder, sync_playwright() as playwright:
         test(start(context,url))
         context.close()
     tabs(browser.new_context(offline=True),source)
+    lab_checks(browser, offline)
+    skill_example(browser, Path(folder))
     browser.close()
 assert not errors, errors[:5]
 print('PASS: no browser errors')

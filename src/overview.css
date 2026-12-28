@@ -751,3 +751,29 @@ nav {
 .kmp section span.hot:not(:empty) { color:#102630; background:#ffcc7a; }
 #kmpMessage { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:8px; }
 #kmpMessage button { color:#102630; background:#ffcc7a; border-radius:6px; padding:6px 11px; }
+
+.more-labs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+.more-labs a {
+  display: block;
+  text-decoration: none;
+  padding: 16px 22px;
+}
+.more-labs b {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+.more-labs a:hover { border-color: var(--green); }
+@media (max-width: 720px) {
+  .more-labs {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .more-labs a { padding: 12px 16px; }
+}

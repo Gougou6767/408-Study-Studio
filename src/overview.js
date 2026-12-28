@@ -171,9 +171,14 @@ function overview() {
  <section class="box labChoices"><div class="pair"><h2>算法演示</h2><small>${algos.flat().length} 种演示</small></div>
  ${demos.map((s, k) => `<button onclick="openLab(${k})" class="preview p${k}"><span>${moduleArt(k)}</span><b>${['二叉树遍历', '图的遍历', '排序算法', '查找算法'][k]}<small>${['四种遍历、显式栈', '广度优先与深度优先', '冒泡、直接插入、简单选择', '折半、顺序、KMP'][k]}</small></b>${I('lab')}</button>`).join('')}
  </section></div>
+ <section class="more-labs" aria-label="其他三科的交互实验">
+ <a class="box" href="labs/cache-trace.html"><small>计算机组成原理</small><b>Cache 映射推演 ${I('arrow')}</b></a>
+ <a class="box" href="labs/page-frames.html"><small>操作系统</small><b>页面置换对照实验 ${I('arrow')}</b></a>
+ <a class="box" href="labs/subnet-sketch.html"><small>计算机网络</small><b>IPv4 子网划分 ${I('arrow')}</b></a>
+ </section>
  <footer>学习记录保存在当前浏览器，切换设备前请 <button onclick="backup()">导出存档</button>。<div class="entries">
  <a href="https://gougou6767.github.io/408-Study-Studio/" target="_blank" rel="noopener noreferrer">在线体验</a>
- <a href="https://raw.githubusercontent.com/Gougou6767/408-Study-Studio/refs/heads/main/downloads/408-Study-Studio.zip">离线下载</a>
+ <a href="https://github.com/Gougou6767/408-Study-Studio/releases/latest/download/408-Study-Studio.zip">离线下载</a>
  <a href="https://github.com/Gougou6767/408-Study-Studio#skill-安装" target="_blank" rel="noopener noreferrer">Skill 安装</a>
  </div></footer>`;
 }

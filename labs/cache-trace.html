@@ -1,0 +1,788 @@
+<!doctype html>
+<!-- Built by scripts/sync_labs.py from https://github.com/Gougou6767/Cache-Trace/tree/23c267f7db281bab46dc1720b1306be917788908 -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>考研 408 · 计算机组成原理 · Cache 映射推演 · Cache Trace</title>
+    <meta
+      name="description"
+      content="拆开 16 位字节地址，追踪每次访问落在哪一组、命中哪一路，或替换了谁。"
+    />
+    <style>
+:root {
+  --accent: #006b60;
+  --tint: #ddf6ef;
+}
+:root {
+  --ink: #152c39;
+  --muted: #506473;
+  --line: #d9e2e7;
+  --page: #f4f7f8;
+  --deep: #132e3d;
+  font:
+    16px/1.6 system-ui,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main,
+header,
+footer {
+  width: min(1080px, 92%);
+  margin: auto;
+}
+header,
+.row,
+.stepper,
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header,
+.between {
+  justify-content: space-between;
+}
+header {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.brand {
+  font:
+    700 17px/1.1 ui-monospace,
+    monospace;
+  letter-spacing: -0.5px;
+}
+.brand svg {
+  width: 34px;
+  height: 34px;
+  color: white;
+  background: var(--accent);
+  border-radius: 10px;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+.intro {
+  padding: 30px 0 24px;
+}
+.tag {
+  font:
+    700 13px/1.6 ui-monospace,
+    monospace;
+  letter-spacing: 1.1px;
+  color: var(--accent);
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(27px, 4vw, 36px);
+  line-height: 1.35;
+  margin: 6px 0;
+  letter-spacing: -0.8px;
+}
+h2 {
+  font-size: 18px;
+  line-height: 1.5;
+}
+p,
+small,
+footer {
+  color: var(--muted);
+}
+small,
+footer {
+  font-size: 14px;
+}
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(16px, 2vw, 24px);
+  background: white;
+  margin-bottom: 16px;
+}
+.fields {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.grow {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid #c6d3dc;
+  background: white;
+  min-height: 44px;
+}
+select,
+input {
+  display: block;
+  font:
+    500 16px/1.5 ui-monospace,
+    monospace;
+  width: 100%;
+  margin-top: 6px;
+}
+input {
+  accent-color: var(--accent);
+}
+button {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+button:hover:not(:disabled) {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #d99122;
+  outline-offset: 3px;
+}
+.primary,
+button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.presets button {
+  padding: 4px 0;
+  border: 0;
+  min-height: 32px;
+  color: var(--accent);
+  background: transparent;
+}
+[role='alert'] {
+  color: #aa2b1b;
+  font-weight: 600;
+  margin-top: 10px;
+}
+[role='alert']:empty {
+  display: none;
+}
+.dark {
+  background: var(--deep);
+  color: white;
+  border-color: transparent;
+}
+.dark p,
+.dark small {
+  color: #becfdc;
+}
+.mono {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  font-size: 15px;
+  margin-top: 14px;
+}
+.stepper {
+  gap: 8px;
+}
+.stepper output {
+  font-size: 14px;
+  min-width: 64px;
+  text-align: center;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.stat {
+  background: var(--page);
+  border-radius: 12px;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+.stat strong {
+  display: block;
+  font-size: 21px;
+  margin-top: 2px;
+}
+footer {
+  padding: 4px 0 30px;
+}
+@media (max-width: 640px) {
+  header {
+    padding: 15px 0;
+  }
+  .intro {
+    padding: 22px 0 18px;
+  }
+  .intro p {
+    font-size: 15px;
+  }
+  .fields label {
+    flex: 1 1 75px;
+  }
+  .fields .grow,
+  .fields button.primary {
+    flex-basis: 100%;
+  }
+  .stats {
+    gap: 7px;
+  }
+  .stat {
+    padding: 10px;
+  }
+  .stat strong {
+    font-size: 17px;
+  }
+  .stepper {
+    width: 100%;
+    justify-content: space-between;
+  }
+  button,
+  select {
+    padding-inline: 9px;
+  }
+}
+#bits {
+  display: grid;
+  gap: 6px;
+  margin: 20px 0 12px;
+}
+#bits div {
+  background: #a5f0d9;
+  border-radius: 10px;
+  color: #123a39;
+  padding: 10px 0;
+  text-align: center;
+}
+#bits div:nth-child(2) {
+  background: #ffda99;
+}
+#bits div:nth-child(3) {
+  background: #a9d8ff;
+}
+#bits b {
+  display: block;
+  font:
+    700 clamp(15px, 2.5vw, 28px) / 1.5 ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+}
+#bits span {
+  font-size: 13px;
+}
+#trace {
+  margin: 16px 0;
+  gap: 7px;
+}
+#trace button {
+  font:
+    600 15px/1.5 ui-monospace,
+    monospace;
+}
+#rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+#rows div {
+  border: 1px solid var(--line);
+  padding: 12px 15px;
+  border-radius: 10px;
+}
+#rows .current {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+#rows b {
+  display: block;
+}
+@media (max-width: 640px) {
+  #bits {
+    grid-template-columns: 1fr !important;
+  }
+  #bits div {
+    display: flex;
+    padding: 7px 12px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  #bits b {
+    letter-spacing: 0;
+  }
+  #bits span {
+    font-size: 12px;
+  }
+}
+.modes {
+  margin: 0 0 18px;
+  gap: 8px;
+}
+#training {
+  max-width: 780px;
+  margin: 0 auto 18px;
+}
+#prompt {
+  margin: 20px 0;
+}
+#answers {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+#answers button {
+  font-size: 16px;
+  text-align: left;
+  padding: 12px 16px;
+}
+#answers button:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+#answers button.right {
+  color: #075f45;
+  border-color: #128765;
+  background: #e5f9ed;
+}
+#answers button.wrong {
+  color: #913412;
+  border-color: #d06f3a;
+  background: #fff2e9;
+}
+#feedback {
+  background: var(--page);
+  border-radius: 12px;
+  margin: 14px 0;
+  padding: 16px;
+}
+#feedback p {
+  margin-bottom: 12px;
+  color: var(--ink);
+  line-height: 1.8;
+}
+#training [tabindex='-1']:focus {
+  outline: 0;
+}
+[hidden] {
+  display: none !important;
+}
+</style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 32 32"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <path d="M6 10l10-5 10 5-10 5zM6 16l10 5 10-5M6 22l10 5 10-5" /></svg
+        >Cache Trace
+      </div>
+      <a href="https://github.com/Gougou6767/Cache-Trace">GitHub ↗</a>
+    </header>
+    <main>
+      <div class="intro">
+        <div class="tag">考研 408　/　计算机组成原理</div>
+        <h1>Cache 映射推演</h1>
+        <p>拆开 16 位字节地址，追踪每次访问落在哪一组、命中哪一路，或替换了谁。</p>
+      </div>
+      <div class="row modes">
+        <button id="experiment">考点推演</button>
+        <button id="review">408 自测 · 3 题</button>
+      </div>
+      <section id="training" class="panel" hidden>
+        <div class="row between"><b class="tag" id="counter"></b><small id="score"></small></div>
+        <h2 tabindex="-1" id="prompt"></h2>
+        <div id="answers"></div>
+        <div id="feedback" hidden>
+          <p tabindex="-1" id="explanation"></p>
+          <button id="replay">载入本题推演 →</button>
+        </div>
+        <div class="row between">
+          <button id="backQuestion">上一题</button>
+          <button id="again">再练一轮</button>
+          <button class="primary" id="forwardQuestion">下一题</button>
+        </div>
+        <p class="note">
+          原创单选题 · 点击选项即判分。切换到推演后，点「408 自测」可继续作答。刷新页面重置本轮。
+        </p>
+      </section>
+      <div id="simulation">
+        <form class="panel">
+          <div class="fields">
+            <label class="grow"
+              >访问序列 · 十进制或十六进制<input
+                id="input"
+                value="0 4 64 0 128 64 8 16"
+                autocomplete="off"
+            /></label>
+            <label
+              >容量 / B<select id="size">
+                <option>64</option>
+                <option>128</option>
+                <option>256</option>
+                <option>512</option>
+                <option>1024</option>
+              </select></label
+            >
+            <label
+              >块 / B<select id="block">
+                <option>8</option>
+                <option selected>16</option>
+                <option>32</option>
+                <option>64</option>
+              </select></label
+            >
+            <label
+              >路数<select id="ways">
+                <option>1</option>
+                <option selected>2</option>
+                <option>4</option>
+                <option>8</option>
+                <option>16</option>
+              </select></label
+            >
+            <button class="primary">开始推演</button>
+          </div>
+          <div class="presets">
+            <small>例题</small><button type="button" id="conflict">直接映射冲突</button
+            ><button type="button" id="lru">两路 LRU</button
+            ><button type="button" id="local">空间局部性</button>
+          </div>
+          <p role="alert"></p>
+        </form>
+        <section class="panel dark">
+          <div class="row between">
+            <h2 id="address"></h2>
+            <small id="params"></small>
+          </div>
+          <div id="bits"></div>
+          <p id="math" class="mono"></p>
+        </section>
+        <section class="panel">
+          <div class="row between">
+            <h2>访问轨迹</h2>
+            <div class="stepper">
+              <button id="previous" type="button">← 上一步</button>
+              <output id="step" class="mono"></output>
+              <button id="next" type="button">下一步 →</button>
+            </div>
+          </div>
+          <div id="trace" class="row"></div>
+          <div class="stats" id="stats"></div>
+          <div id="rows"></div>
+          <p class="note" id="detail" role="status"></p>
+        </section>
+      </div>
+    </main>
+    <footer class="row between">
+      <span>在浏览器本地计算，无需联网。</span
+      ><a href="https://gougou6767.github.io/408-Study-Studio/">408 研习室 ↗</a>
+    </footer>
+    <script>
+// 16-bit byte addresses. Each set is stored in physical way order.
+'use strict';
+function cacheTrace(input, size, block, ways) {
+  const power = (n) => Number.isInteger(n) && n > 0 && n <= 65536 && !(n & (n - 1));
+  const sets = size / block / ways;
+  if (![size, block, ways, sets].every(power))
+    throw Error('每组至少需要一行。请减小块大小或路数。');
+  const addresses = input
+    .trim()
+    .split(/[\s,，]+/)
+    .map((s) => {
+      if (!/^(?:[0-9]+|0x[0-9a-f]+)$/i.test(s) || Number(s) > 65535)
+        throw Error('地址范围是 0 至 65535，十六进制地址以 0x 开头。');
+      return Number(s);
+    });
+  if (addresses.length > 64) throw Error('一次最多推演 64 次访问。');
+  const offsets = Math.log2(block),
+    indexes = Math.log2(sets);
+  const cache = new Map();
+  let hits = 0;
+  const steps = addresses.map((address, time) => {
+    const line = Math.floor(address / block);
+    const set = line % sets,
+      tag = Math.floor(line / sets);
+    if (!cache.has(set)) cache.set(set, Array(ways).fill(null));
+    const rows = cache.get(set);
+    let way = rows.findIndex((entry) => entry?.tag === tag);
+    const hit = way !== -1;
+    if (hit) hits++;
+    else {
+      way = rows.indexOf(null);
+      if (way === -1) way = rows.reduce((old, row, j) => (row.last < rows[old].last ? j : old), 0);
+    }
+    const victim = hit ? null : rows[way];
+    rows[way] = { tag, last: time, base: line * block };
+    return { address, set, tag, offset: address % block, way, rows: [...rows], hit, hits, victim };
+  });
+  return { sets, widths: [16 - indexes - offsets, indexes, offsets], steps };
+}
+if (typeof module !== 'undefined') module.exports = cacheTrace;
+</script>
+    <script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const hex = (n) => '0x' + n.toString(16).padStart(4, '0').toUpperCase();
+let trace, block, position;
+
+function show(i) {
+  const { steps, widths, sets } = trace;
+  const s = steps[i];
+  position = i;
+  $('previous').disabled = i === 0;
+  $('next').disabled = i === steps.length - 1;
+  $('step').textContent = `${i + 1} / ${steps.length}`;
+  $('address').textContent = `地址 ${hex(s.address)} · ${s.address}`;
+  $('params').textContent = `${sets} 组 × ${s.rows.length} 路 × ${block} B　/　LRU`;
+  const bits = s.address.toString(2).padStart(16, '0');
+  let from = 0;
+  $('bits').style.gridTemplateColumns = widths
+    .map((w) => `minmax(98px, ${Math.max(1, w)}fr)`)
+    .join(' ');
+  $('bits').innerHTML = widths
+    .map((w, k) => {
+      const segment = bits.slice(from, from + w);
+      from += w;
+      return `<div><span>${['标记', '组号', '块内偏移'][k]} · ${w} 位</span><b>${segment || '—'}</b></div>`;
+    })
+    .join('');
+  const line = Math.floor(s.address / block);
+  $('math').textContent =
+    `块号 ${line}　→　组号 ${line} mod ${sets} = ${s.set}　·　标记 ${s.tag}　·　偏移 ${s.offset} B`;
+  [...$('trace').children].forEach((el, k) => el.setAttribute('aria-pressed', String(i === k)));
+  $('stats').innerHTML = [
+    ['本次访问', s.hit ? '命中' : '未命中'],
+    ['累计命中', s.hits + ' / ' + (i + 1)],
+    ['命中率', ((100 * s.hits) / (i + 1)).toFixed(1) + '%'],
+  ]
+    .map(
+      ([label, value]) =>
+        `<div class="stat"><small>${label}</small><strong>${value}</strong></div>`,
+    )
+    .join('');
+  $('rows').innerHTML = s.rows
+    .map(
+      (row, k) => `<div class="${k === s.way ? 'current' : ''}">
+    <small>第 ${s.set} 组 · 路 ${k}</small><b class="mono">${row ? `${hex(row.base)} – ${hex(row.base + block - 1)}` : '空行'}</b>
+    ${row ? `标记 ${row.tag} · 最近使用于第 ${row.last + 1} 步` : '尚未装入'}</div>`,
+    )
+    .join('');
+  const reason = s.hit
+    ? '标记相同且有效，直接命中。'
+    : s.victim
+      ? `组已满，淘汰上次在第 ${s.victim.last + 1} 步访问的块（起址 ${hex(s.victim.base)}）。`
+      : '组中仍有空行，装入新块。';
+  $('detail').textContent =
+    `第 ${i + 1} 步，访问第 ${s.set} 组的路 ${s.way}。${reason}组号和路号从 0 开始。`;
+}
+
+function run(start = 0) {
+  try {
+    const bytes = Number($('block').value);
+    trace = cacheTrace($('input').value, +$('size').value, bytes, +$('ways').value);
+    block = bytes;
+  } catch (error) {
+    document.querySelector('[role=alert]').textContent = error.message + ' 下方保留上次结果。';
+    return;
+  }
+  document.querySelector('[role=alert]').textContent = '';
+  $('trace').replaceChildren(
+    ...trace.steps.map(({ address }, i) => {
+      const button = document.createElement('button');
+      button.textContent = address;
+      button.setAttribute('aria-label', `第 ${i + 1} 步，地址 ${address}`);
+      button.onclick = () => show(i);
+      return button;
+    }),
+  );
+  show(Math.min(start, trace.steps.length - 1));
+}
+
+document.querySelector('form').onsubmit = (event) => {
+  event.preventDefault();
+  run();
+};
+$('previous').onclick = () => show(position - 1);
+$('next').onclick = () => show(position + 1);
+for (const [id, sequence, ways, step] of [
+  ['lru', '0 4 64 0 128 64 8 16', 2, 4],
+  ['conflict', '0 64 0 64 0 64', 1, 2],
+  ['local', '0 4 8 12 16 20 24 28', 1, 3],
+]) {
+  $(id).onclick = () => {
+    $('input').value = sequence;
+    $('size').value = 64;
+    $('ways').value = ways;
+    $('block').value = 16;
+    run(step);
+  };
+}
+run(4);
+</script>
+    <script>
+'use strict';
+const questions = [
+  {
+    topic: '地址字段',
+    prompt:
+      '按字节编址，主存地址为 16 位。Cache 数据区 256 B，块大小 16 B，四路组相联。标记、组号、块内偏移各占多少位？',
+    options: ['8、4、4', '10、2、4', '9、3、4', '12、0、4'],
+    key: 1,
+    why: '数据区共有 256 ÷ 16 = 16 行，每组 4 行，共 4 组，组号占 2 位。块内有 16 个字节，偏移占 4 位。标记占 16 − 2 − 4 = 10 位。易错点是把总行数当成组数。',
+    params: ['0x013A', 256, 16, 4, 0],
+  },
+  {
+    topic: '组相联与 LRU',
+    prompt:
+      'Cache 初始为空，容量 64 B，块大小 16 B，两路组相联，采用 LRU。依次读取字节地址 0、32、4、64。最后一次访问会淘汰哪个起址的块？',
+    options: ['0', '4', '没有淘汰', '32'],
+    key: 3,
+    why: '共 2 组，块号依次为 0、2、0、4，均进第 0 组。访问 4 命中起址为 0 的块并刷新使用时间。装入 64 时，起址为 32 的块最久未用。',
+    params: ['0 32 4 64', 64, 16, 2, 3],
+  },
+  {
+    topic: '命中率',
+    prompt:
+      '64 B 直接映射 Cache 初始为空，块大小 16 B。依次读取字节地址 0、4、64、8、12、16。不考虑预取，命中率是多少？',
+    options: ['1/6', '1/2', '1/3', '2/3'],
+    key: 2,
+    why: '地址 0 和 64 所在的块都映射到第 0 组。访问 64 冲掉了 0 所在的块，所以访问 8 时要重新装入。只有 4 和 12 命中，命中率为 2/6 = 1/3。',
+    params: ['0 4 64 8 12 16', 64, 16, 1, 5],
+  },
+];
+function replay([sequence, size, block, ways, step]) {
+  $('input').value = sequence;
+  $('size').value = size;
+  $('block').value = block;
+  $('ways').value = ways;
+  run(step);
+}
+if (typeof module !== 'undefined') module.exports = questions;
+</script>
+    <script>
+'use strict';
+// Use the fragment for direct links. Keep answers private to the current page.
+let active = 0;
+const choices = new Map();
+
+function displayQuestion() {
+  const q = questions[active];
+  const answer = choices.get(active);
+  const checked = choices.has(active);
+  const correct = questions.filter((item, i) => item.key === choices.get(i)).length;
+  $('counter').textContent = `第 ${active + 1} / ${questions.length} 题 · ${q.topic}`;
+  $('score').textContent = `已答 ${choices.size} 题 · 答对 ${correct} 题`;
+  $('prompt').textContent = q.prompt;
+  $('answers').replaceChildren(
+    ...q.options.map((text, k) => {
+      const b = document.createElement('button');
+      const label = 'ABCD'[k] + '　' + text;
+      b.textContent = label;
+      b.disabled = checked;
+      if (checked && k === q.key) {
+        b.className = 'right';
+        b.textContent = label + '　✓ 正确答案';
+      } else if (k === answer) {
+        b.className = 'wrong';
+        b.textContent = label + '　× 你的选择';
+      }
+      b.onclick = () => {
+        choices.set(active, k);
+        displayQuestion();
+        $('explanation').focus();
+      };
+      return b;
+    }),
+  );
+  $('feedback').hidden = !checked;
+  $('explanation').textContent = checked
+    ? (answer === q.key ? '答对了。' : '再看这一步。') + q.why
+    : '';
+  $('backQuestion').disabled = active === 0;
+  $('forwardQuestion').disabled = !checked || active === questions.length - 1;
+  $('again').hidden = choices.size !== questions.length;
+}
+
+function changeMode() {
+  const quiz = location.hash === '#quiz';
+  $('simulation').hidden = quiz;
+  $('training').hidden = !quiz;
+  $('review').setAttribute('aria-pressed', String(quiz));
+  $('experiment').setAttribute('aria-pressed', String(!quiz));
+  if (quiz) displayQuestion();
+}
+$('review').onclick = () => {
+  location.hash = 'quiz';
+};
+$('experiment').onclick = () => {
+  location.hash = 'lab';
+};
+$('replay').onclick = () => {
+  replay(questions[active].params);
+  location.hash = 'lab';
+};
+$('backQuestion').onclick = () => {
+  active--;
+  displayQuestion();
+};
+$('forwardQuestion').onclick = () => {
+  active++;
+  displayQuestion();
+  $('prompt').focus();
+};
+$('again').onclick = () => {
+  choices.clear();
+  active = 0;
+  displayQuestion();
+  $('prompt').focus();
+};
+window.addEventListener('hashchange', changeMode);
+changeMode();
+</script>
+  </body>
+</html>

@@ -1,0 +1,770 @@
+<!doctype html>
+<!-- Built by scripts/sync_labs.py from https://github.com/Gougou6767/Page-Frames/tree/3c4841d96a99471e18cc0928e177e68b545d3bee -->
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>考研 408 · 操作系统 · 页面置换对照实验 · Page Frames</title>
+    <meta
+      name="description"
+      content="用同一串页号对照 FIFO、LRU 和 OPT。多给一个页框，缺页次数一定会减少吗？"
+    />
+    <style>
+:root {
+  --accent: #4d4ab6;
+  --tint: #eceaff;
+}
+:root {
+  --ink: #152c39;
+  --muted: #506473;
+  --line: #d9e2e7;
+  --page: #f4f7f8;
+  --deep: #132e3d;
+  font:
+    16px/1.6 system-ui,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--ink);
+  background: var(--page);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main,
+header,
+footer {
+  width: min(1080px, 92%);
+  margin: auto;
+}
+header,
+.row,
+.stepper,
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+header,
+.between {
+  justify-content: space-between;
+}
+header {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.brand {
+  font:
+    700 17px/1.1 ui-monospace,
+    monospace;
+  letter-spacing: -0.5px;
+}
+.brand svg {
+  width: 34px;
+  height: 34px;
+  color: white;
+  background: var(--accent);
+  border-radius: 10px;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 4px;
+}
+.intro {
+  padding: 30px 0 24px;
+}
+.tag {
+  font:
+    700 13px/1.6 ui-monospace,
+    monospace;
+  letter-spacing: 1.1px;
+  color: var(--accent);
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(27px, 4vw, 36px);
+  line-height: 1.35;
+  margin: 6px 0;
+  letter-spacing: -0.8px;
+}
+h2 {
+  font-size: 18px;
+  line-height: 1.5;
+}
+p,
+small,
+footer {
+  color: var(--muted);
+}
+small,
+footer {
+  font-size: 14px;
+}
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(16px, 2vw, 24px);
+  background: white;
+  margin-bottom: 16px;
+}
+.fields {
+  display: flex;
+  gap: 12px;
+  align-items: end;
+  flex-wrap: wrap;
+}
+label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  min-width: 0;
+}
+.grow {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid #c6d3dc;
+  background: white;
+  min-height: 44px;
+}
+select,
+input {
+  display: block;
+  font:
+    500 16px/1.5 ui-monospace,
+    monospace;
+  width: 100%;
+  margin-top: 6px;
+}
+input {
+  accent-color: var(--accent);
+}
+button {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+button:hover:not(:disabled) {
+  background: var(--tint);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid #d99122;
+  outline-offset: 3px;
+}
+.primary,
+button[aria-pressed='true'] {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.presets {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.presets button {
+  padding: 4px 0;
+  border: 0;
+  min-height: 32px;
+  color: var(--accent);
+  background: transparent;
+}
+[role='alert'] {
+  color: #aa2b1b;
+  font-weight: 600;
+  margin-top: 10px;
+}
+[role='alert']:empty {
+  display: none;
+}
+.dark {
+  background: var(--deep);
+  color: white;
+  border-color: transparent;
+}
+.dark p,
+.dark small {
+  color: #becfdc;
+}
+.mono {
+  font-family: ui-monospace, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  font-size: 15px;
+  margin-top: 14px;
+}
+.stepper {
+  gap: 8px;
+}
+.stepper output {
+  font-size: 14px;
+  min-width: 64px;
+  text-align: center;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.stat {
+  background: var(--page);
+  border-radius: 12px;
+  padding: 14px 16px;
+  overflow-wrap: anywhere;
+}
+.stat strong {
+  display: block;
+  font-size: 21px;
+  margin-top: 2px;
+}
+footer {
+  padding: 4px 0 30px;
+}
+@media (max-width: 640px) {
+  header {
+    padding: 15px 0;
+  }
+  .intro {
+    padding: 22px 0 18px;
+  }
+  .intro p {
+    font-size: 15px;
+  }
+  .fields label {
+    flex: 1 1 75px;
+  }
+  .fields .grow,
+  .fields button.primary {
+    flex-basis: 100%;
+  }
+  .stats {
+    gap: 7px;
+  }
+  .stat {
+    padding: 10px;
+  }
+  .stat strong {
+    font-size: 17px;
+  }
+  .stepper {
+    width: 100%;
+    justify-content: space-between;
+  }
+  button,
+  select {
+    padding-inline: 9px;
+  }
+}
+#totals {
+  margin: 16px 0 18px;
+}
+#totals b {
+  font-size: clamp(17px, 3vw, 26px);
+}
+#totals span {
+  display: block;
+  color: #d5e2ea;
+  font-size: 14px;
+}
+.track {
+  margin: 8px 0 0;
+  height: 7px;
+  border-radius: 10px;
+  background: #3a5061;
+}
+.track i {
+  height: 100%;
+  border-radius: inherit;
+  display: block;
+  background: #ffca8e;
+}
+#totals > div:nth-child(2) i {
+  background: #aaa8ff;
+}
+#totals > div:last-child i {
+  background: #6be1c9;
+}
+#trace {
+  margin: 16px 0;
+  gap: 6px;
+}
+#trace button {
+  font:
+    600 15px/1.5 ui-monospace,
+    monospace;
+  min-width: 44px;
+}
+.slots {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+.slots b {
+  background: white;
+  min-width: 32px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  font:
+    600 16px/2 ui-monospace,
+    monospace;
+  padding: 1px 6px;
+}
+.slots .active {
+  background: var(--accent);
+  color: white;
+  border-color: transparent;
+}
+.hit {
+  color: #087454;
+}
+.miss {
+  color: #a34c16;
+}
+.stat p {
+  font-size: 14px;
+  margin-top: 4px;
+}
+@media (max-width: 700px) {
+  #frames {
+    grid-template-columns: 1fr;
+  }
+  #frames .stat {
+    padding: 14px;
+  }
+  .dark p {
+    font-size: 14px;
+  }
+}
+.modes {
+  margin: 0 0 18px;
+  gap: 8px;
+}
+#training {
+  max-width: 780px;
+  margin: 0 auto 18px;
+}
+#prompt {
+  margin: 20px 0;
+}
+#answers {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+#answers button {
+  font-size: 16px;
+  text-align: left;
+  padding: 12px 16px;
+}
+#answers button:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+#answers button.right {
+  color: #075f45;
+  border-color: #128765;
+  background: #e5f9ed;
+}
+#answers button.wrong {
+  color: #913412;
+  border-color: #d06f3a;
+  background: #fff2e9;
+}
+#feedback {
+  background: var(--page);
+  border-radius: 12px;
+  margin: 14px 0;
+  padding: 16px;
+}
+#feedback p {
+  margin-bottom: 12px;
+  color: var(--ink);
+  line-height: 1.8;
+}
+#training [tabindex='-1']:focus {
+  outline: 0;
+}
+[hidden] {
+  display: none !important;
+}
+</style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 32 32"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linejoin="round"
+          fill="none"
+        >
+          <rect x="6" y="7" width="20" height="18" rx="2" />
+          <path d="M6 13h20M6 19h20M13 8v17" /></svg
+        >Page Frames
+      </div>
+      <a href="https://github.com/Gougou6767/Page-Frames">GitHub ↗</a>
+    </header>
+    <main>
+      <div class="intro">
+        <div class="tag">考研 408　/　操作系统</div>
+        <h1>页面置换对照实验</h1>
+        <p>用同一串页号对照 FIFO、LRU 和 OPT。多给一个页框，缺页次数一定会减少吗？</p>
+      </div>
+      <div class="row modes">
+        <button id="experiment">考点推演</button>
+        <button id="review">408 自测 · 3 题</button>
+      </div>
+      <section id="training" class="panel" hidden>
+        <div class="row between"><b class="tag" id="counter"></b><small id="score"></small></div>
+        <h2 tabindex="-1" id="prompt"></h2>
+        <div id="answers"></div>
+        <div id="feedback" hidden>
+          <p tabindex="-1" id="explanation"></p>
+          <button id="replay">载入本题推演 →</button>
+        </div>
+        <div class="row between">
+          <button id="backQuestion">上一题</button>
+          <button id="again">再练一轮</button>
+          <button class="primary" id="forwardQuestion">下一题</button>
+        </div>
+        <p class="note">
+          原创单选题 · 点击选项即判分。切换到推演后，点「408 自测」可继续作答。刷新页面重置本轮。
+        </p>
+      </section>
+      <div id="simulation">
+        <form class="panel">
+          <div class="fields">
+            <label class="grow"
+              >页面访问序列<input id="input" value="1 2 3 4 1 2 5 1 2 3 4 5" autocomplete="off"
+            /></label>
+            <label
+              >页框数<select id="count">
+                <option>1</option>
+                <option>2</option>
+                <option selected>3</option>
+                <option>4</option>
+                <option>5</option>
+                <option>6</option>
+              </select></label
+            >
+            <button class="primary">开始对照</button>
+          </div>
+          <div class="presets">
+            <small>例题</small><button id="belady" type="button">Bélády 异常</button>
+            <button id="recent" type="button">命中后谁先出局</button
+            ><button id="repeat" type="button">循环访问</button>
+          </div>
+          <p role="alert"></p>
+        </form>
+        <section class="panel dark">
+          <div class="row between">
+            <h2>整段缺页次数</h2>
+            <small id="summary"></small>
+          </div>
+          <div id="totals" class="stats"></div>
+          <p id="analysis"></p>
+        </section>
+        <section class="panel">
+          <div class="row between">
+            <h2 id="address"></h2>
+            <div class="stepper">
+              <button id="previous" type="button">← 上一步</button>
+              <output id="step" class="mono"></output>
+              <button id="next" type="button">下一步 →</button>
+            </div>
+          </div>
+          <div id="trace" class="row"></div>
+          <div id="frames" class="stats" role="status"></div>
+          <p class="note">
+            色块标出本步访问的页框。初始页框为空，首次装入也计一次缺页。OPT
+            需要预知后续访问，用来比较理论下限。
+          </p>
+        </section>
+      </div>
+    </main>
+    <footer class="row between">
+      <span>在浏览器本地计算，无需联网。</span
+      ><a href="https://gougou6767.github.io/408-Study-Studio/">408 研习室 ↗</a>
+    </footer>
+    <script>
+'use strict';
+function pagesOf(input) {
+  const pages = input.trim().split(/[\s,，]+/);
+  if (pages.length > 48 || pages.some((n) => !/^\d{1,3}$/.test(n)))
+    throw Error('请输入 1 至 48 个页号，每个页号为 0 至 999 的整数。');
+  return pages.map(Number);
+}
+
+function simulate(pages, count, algorithm) {
+  if (!Number.isInteger(count) || count < 1 || !['FIFO', 'LRU', 'OPT'].includes(algorithm))
+    throw Error('请检查页框数和置换算法。');
+  const frames = [];
+  let faults = 0;
+  return pages.map((page, i) => {
+    let slot = frames.findIndex((f) => f.page === page);
+    const hit = slot >= 0;
+    let victim = null;
+    if (!hit) {
+      faults++;
+      slot = frames.length;
+      if (slot === count) {
+        // Largest priority is evicted. Resolve ties by smallest frame index.
+        const priority = (f) => {
+          if (algorithm === 'FIFO') return -f.loaded;
+          if (algorithm === 'LRU') return -f.last;
+          const next = pages.indexOf(f.page, i + 1);
+          return next < 0 ? Infinity : next;
+        };
+        slot = frames.reduce((old, f, j) => (priority(f) > priority(frames[old]) ? j : old), 0);
+        victim = frames[slot].page;
+      }
+      frames[slot] = { page, loaded: i, last: i };
+    }
+    frames[slot].last = i;
+    return { page, slot, hit, victim, faults, frames: frames.map((f) => f.page) };
+  });
+}
+if (typeof module !== 'undefined') module.exports = { pagesOf, simulate };
+</script>
+    <script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const policies = [
+  ['FIFO', '先进先出', '最早装入'],
+  ['LRU', '最近最少使用', '上次使用距今最久'],
+  ['OPT', '最佳置换', '下次使用最晚或不再访问'],
+];
+let position, pages, count, results;
+
+function show(i) {
+  position = i;
+  $('address').textContent = `访问页 ${pages[i]}`;
+  $('step').textContent = `${i + 1} / ${pages.length}`;
+  $('previous').disabled = i === 0;
+  $('next').disabled = i === pages.length - 1;
+  [...$('trace').children].forEach((b, k) => b.setAttribute('aria-pressed', String(i === k)));
+  $('frames').innerHTML = policies
+    .map(([algorithm, name, reason], k) => {
+      const s = results[k][i];
+      const detail = s.hit
+        ? '页已在内存中。'
+        : s.victim === null
+          ? '装入空闲页框。'
+          : `淘汰页 ${s.victim}，它${reason}。`;
+      const slots = Array.from(
+        { length: count },
+        (_, n) => `<b class="${n === s.slot ? 'active' : ''}">${s.frames[n] ?? '–'}</b>`,
+      ).join('');
+      return `<div class="stat"><h2>${algorithm} <small>${name}</small></h2>
+      <div class="slots">${slots}</div><b class="${s.hit ? 'hit' : 'miss'}">${s.hit ? '命中' : '缺页'}</b>
+      <small> · 累计缺页 ${s.faults} 次</small><p>${detail}</p></div>`;
+    })
+    .join('');
+}
+
+function run(step = 0) {
+  const alert = document.querySelector('[role=alert]');
+  try {
+    pages = pagesOf($('input').value);
+  } catch (error) {
+    alert.textContent = error.message + ' 下方保留上次结果。';
+    return;
+  }
+  alert.textContent = '';
+  count = +$('count').value;
+  $('summary').textContent = `${count} 个页框　/　${pages.length} 次访问`;
+  results = policies.map(([algorithm]) => simulate(pages, count, algorithm));
+  $('totals').innerHTML = policies
+    .map(([algorithm], k) => {
+      const total = results[k].at(-1).faults;
+      const rate = ((100 * total) / pages.length).toFixed(1);
+      return `<div><span>${algorithm}</span><b>${total} 次</b><span>${rate}%</span>
+      <div class="track"><i style="width:${rate}%"></i></div></div>`;
+    })
+    .join('');
+  const before = results[0].at(-1).faults;
+  const after = simulate(pages, count + 1, 'FIFO').at(-1).faults;
+  $('analysis').textContent =
+    `FIFO 从 ${count} 个页框增加到 ${count + 1} 个，缺页次数 ${before} → ${after}。` +
+    (after > before
+      ? '页框增加反而导致更多缺页，这就是 Bélády 异常。'
+      : '这次没有出现 Bélády 异常。');
+  $('trace').replaceChildren(
+    ...pages.map((page, i) => {
+      const b = document.createElement('button');
+      b.textContent = page;
+      b.setAttribute('aria-label', `第 ${i + 1} 步，页 ${page}`);
+      b.onclick = () => show(i);
+      return b;
+    }),
+  );
+  show(step);
+}
+
+document.querySelector('form').onsubmit = (e) => {
+  e.preventDefault();
+  run();
+};
+$('previous').onclick = () => show(position - 1);
+$('next').onclick = () => show(position + 1);
+for (const [id, sequence, n, step] of [
+  ['belady', '1 2 3 4 1 2 5 1 2 3 4 5', 3, 6],
+  ['recent', '0 1 0 2 1', 2, 3],
+  ['repeat', '1 2 3 1 2 3 1 2 3', 2, 4],
+]) {
+  $(id).onclick = () => {
+    $('input').value = sequence;
+    $('count').value = n;
+    run(step);
+  };
+}
+run(6);
+</script>
+    <script>
+'use strict';
+const questions = [
+  {
+    topic: 'FIFO 与 LRU',
+    prompt: '初始有 2 个空页框，依次访问 0、1、0、2。第 4 次访问时，FIFO 和 LRU 分别淘汰哪一页？',
+    options: ['都淘汰 0', '都淘汰 1', 'FIFO 淘汰 0，LRU 淘汰 1', 'FIFO 淘汰 1，LRU 淘汰 0'],
+    key: 2,
+    why: '第 3 次访问 0 命中。FIFO 看装入时间，0 仍在队首。LRU 看最近使用时间，1 比 0 更久没有访问。',
+    params: ['0 1 0 2', 2, 3],
+  },
+  {
+    topic: '最佳置换',
+    prompt: '3 个页框初始为空。依次访问 2、3、1、4、2、1、3。使用 OPT，第 4 步应淘汰哪一页？',
+    options: ['3', '1', '2', '不淘汰'],
+    key: 0,
+    why: '装入 4 时往后看，2、1、3 分别在第 5、6、7 步再次出现。页 3 下次使用最晚，所以淘汰 3。不要把“将来最晚”与“过去最久”混淆。',
+    params: ['2 3 1 4 2 1 3', 3, 3],
+  },
+  {
+    topic: '缺页次数与置换次数',
+    prompt:
+      '3 个页框初始为空，按 FIFO 访问 1、2、3、1、4、2、5。首次装入计缺页，只有淘汰旧页才计置换。缺页和置换分别有几次？',
+    options: ['4 和 1', '5 和 2', '5 和 5', '6 和 3'],
+    key: 1,
+    why: '1、2、3 分别填入空框，产生 3 次缺页但没有置换。访问 1 命中，4 淘汰 1，2 命中，5 淘汰 2。因此缺页 5 次，置换 2 次。',
+    params: ['1 2 3 1 4 2 5', 3, 6],
+  },
+];
+function replay([sequence, count, step]) {
+  $('input').value = sequence;
+  $('count').value = count;
+  run(step);
+}
+if (typeof module !== 'undefined') module.exports = questions;
+</script>
+    <script>
+'use strict';
+// Use the fragment for direct links. Keep answers private to the current page.
+let active = 0;
+const choices = new Map();
+
+function displayQuestion() {
+  const q = questions[active];
+  const answer = choices.get(active);
+  const checked = choices.has(active);
+  const correct = questions.filter((item, i) => item.key === choices.get(i)).length;
+  $('counter').textContent = `第 ${active + 1} / ${questions.length} 题 · ${q.topic}`;
+  $('score').textContent = `已答 ${choices.size} 题 · 答对 ${correct} 题`;
+  $('prompt').textContent = q.prompt;
+  $('answers').replaceChildren(
+    ...q.options.map((text, k) => {
+      const b = document.createElement('button');
+      const label = 'ABCD'[k] + '　' + text;
+      b.textContent = label;
+      b.disabled = checked;
+      if (checked && k === q.key) {
+        b.className = 'right';
+        b.textContent = label + '　✓ 正确答案';
+      } else if (k === answer) {
+        b.className = 'wrong';
+        b.textContent = label + '　× 你的选择';
+      }
+      b.onclick = () => {
+        choices.set(active, k);
+        displayQuestion();
+        $('explanation').focus();
+      };
+      return b;
+    }),
+  );
+  $('feedback').hidden = !checked;
+  $('explanation').textContent = checked
+    ? (answer === q.key ? '答对了。' : '再看这一步。') + q.why
+    : '';
+  $('backQuestion').disabled = active === 0;
+  $('forwardQuestion').disabled = !checked || active === questions.length - 1;
+  $('again').hidden = choices.size !== questions.length;
+}
+
+function changeMode() {
+  const quiz = location.hash === '#quiz';
+  $('simulation').hidden = quiz;
+  $('training').hidden = !quiz;
+  $('review').setAttribute('aria-pressed', String(quiz));
+  $('experiment').setAttribute('aria-pressed', String(!quiz));
+  if (quiz) displayQuestion();
+}
+$('review').onclick = () => {
+  location.hash = 'quiz';
+};
+$('experiment').onclick = () => {
+  location.hash = 'lab';
+};
+$('replay').onclick = () => {
+  replay(questions[active].params);
+  location.hash = 'lab';
+};
+$('backQuestion').onclick = () => {
+  active--;
+  displayQuestion();
+};
+$('forwardQuestion').onclick = () => {
+  active++;
+  displayQuestion();
+  $('prompt').focus();
+};
+$('again').onclick = () => {
+  choices.clear();
+  active = 0;
+  displayQuestion();
+  $('prompt').focus();
+};
+window.addEventListener('hashchange', changeMode);
+changeMode();
+</script>
+  </body>
+</html>
