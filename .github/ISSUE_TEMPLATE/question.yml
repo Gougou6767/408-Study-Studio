@@ -1,0 +1,25 @@
+name: 建议新题
+description: 提交一道原创练习或提出变式思路
+title: "[新题] "
+body:
+  - type: input
+    id: topic
+    attributes:
+      label: 学科和考点
+      placeholder: 数据结构 · KMP 连续失配
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 题干与条件
+      description: 请使用自己的表述，写清下标起点、单位或初始状态，勿粘贴受版权保护的整题。
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: 参考答案或易错点
+      description: 可附推导、边界案例或改变一个条件后的变式。
+    validations:
+      required: true

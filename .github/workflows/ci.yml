@@ -1,0 +1,71 @@
+name: Check and release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*.*.*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - name: Verify checked-in packages and build release files
+        run: |
+          python scripts/package.py --check
+          python scripts/package.py
+      - name: Install browser
+        run: |
+          python -m pip install -r scripts/requirements.txt
+          python -m playwright install --with-deps --only-shell chromium
+      - name: Run offline and browser checks
+        run: python scripts/check.py
+      - name: Prepare release notes and checksums
+        run: |
+          python scripts/release_notes.py > downloads/notes.md
+          cd downloads
+          sha256sum 408-Study-Studio.zip 408-study-builder.zip > SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-packages
+          path: |
+            downloads/408-Study-Studio.zip
+            downloads/408-study-builder.zip
+            downloads/SHA256SUMS
+            downloads/notes.md
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    needs: check
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-packages
+      - name: Publish tested archives for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "408 研习室 $GITHUB_REF_NAME" --notes-file notes.md \
+            408-Study-Studio.zip 408-study-builder.zip SHA256SUMS

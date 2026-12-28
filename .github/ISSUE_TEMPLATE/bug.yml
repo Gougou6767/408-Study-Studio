@@ -1,0 +1,25 @@
+name: 报告问题
+description: 页面异常、答案有误、无法恢复进度等
+title: "[问题] "
+body:
+  - type: input
+    id: where
+    attributes:
+      label: 位置与版本
+      placeholder: 在线版或离线包版本、章节和题号、系统与浏览器
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 怎样复现？
+      description: 给出最短步骤或能重现问题的一组输入。请勿上传真实存档、恢复码或个人信息。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 实际结果和预期结果
+      description: 如涉及判题，请写出计算过程或依据。
+    validations:
+      required: true
